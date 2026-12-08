@@ -25,7 +25,7 @@ from typing import Any
 from continual_arc.arc3.env import ActFeedback, ResetFeedback
 from continual_arc.env import GiveUpFeedback, SubmitFeedback
 
-from continual_arc_baselines.costs import TOKEN_FIELDS, CostJournal
+from continual_arc_baselines.costs import COST_FIELDS, TOKEN_FIELDS, CostJournal
 
 log = logging.getLogger(__name__)
 
@@ -62,7 +62,9 @@ class LLMCall:
     generation_id: str | None = None
     stream: bool = False
     tokens: dict[str, int | None] = field(default_factory=lambda: dict.fromkeys(TOKEN_FIELDS))
-    cost: Decimal | None = None
+    # the cost journal's two charges (costs.charges): OpenRouter's, and the provider's own on a bring-your-own-key call
+    account_charge: Decimal | None = None
+    upstream_inference_cost: Decimal | None = None
     latency_ms: float | None = None
     status_code: int | None = None
     error: str | None = None
@@ -71,6 +73,13 @@ class LLMCall:
     request_body: dict[str, Any] | None = None
     response_body: dict[str, Any] | None = None
     refused: bool = False  # the proxy answered it itself and sent nothing upstream
+
+    @property
+    def cost(self) -> Decimal | None:
+        """What the call cost whoever paid: OpenRouter's charge and, on a bring-your-own-key call, the provider's."""
+        if self.account_charge is None and self.upstream_inference_cost is None:
+            return None
+        return (self.account_charge or Decimal(0)) + (self.upstream_inference_cost or Decimal(0))
 
     @property
     def priced(self) -> bool:
@@ -251,8 +260,8 @@ class JournalSink:
             "finish_reason": call.finish_reason, "latency_ms": call.latency_ms,
             "status_code": call.status_code, "error_type": call.error,
             "tokens": {k: call.tokens.get(k) for k in TOKEN_FIELDS},
-            "account_charge": format(call.cost, "f") if call.cost is not None else None,
-            "upstream_inference_cost": None,
+            **{charge: format(getattr(call, charge), "f") if getattr(call, charge) is not None else None
+               for charge in COST_FIELDS},
             "request_id": call.response_headers.get("x-request-id"),
         })
         self.attempt.emit("llm_usage" if completed else "llm_request", record)

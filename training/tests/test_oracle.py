@@ -71,7 +71,7 @@ def test_a_reply_makes_a_move_when_it_calls_a_tool_or_gives_an_action():
     assert not oracle.makes_move({"content": "", "reasoning_content": "Let me load the grids."})
 
 
-def _asks(*answers, seen=None):
+def _asks(*answers, seen=None, usage=None):
     it = iter(answers)
 
     def ask(request):
@@ -79,7 +79,7 @@ def _asks(*answers, seen=None):
             seen.append(request["messages"][-1]["content"])
         content, reasoning, tool_calls = next(it)
         return {"choices": [{"message": {"content": content, "reasoning": reasoning, "tool_calls": tool_calls}}],
-                "usage": {"cost": 0.01}}
+                "usage": usage or {"cost": 0.01}}
     return ask
 
 
@@ -127,6 +127,17 @@ def test_a_label_without_thinking_is_asked_again_and_dropped_when_it_never_think
     assert (out, n) == ("no thinking", 4)
     out, *_, n, _ = oracle.ask_label(_asks(("", "", code)), CALL, "", need_thinking=0)   # off: any reply is kept
     assert (out, n) == ("labelled", 1)
+
+
+def test_an_ask_on_a_bring_your_own_key_call_is_spent_at_the_providers_charge():
+    # OpenRouter's cost is then its fee alone, nothing below its threshold, and the provider bills the key's owner; on
+    # a call it served itself, the provider's charge it reports repeats its cost
+    code = [{"function": {"arguments": "{}"}}]
+    byok = {"cost": 0, "is_byok": True, "cost_details": {"upstream_inference_cost": 0.02}}
+    served = {"cost": 0.01, "is_byok": False, "cost_details": {"upstream_inference_cost": 0.01}}
+    for usage, spent in ((byok, 0.02), (served, 0.01)):
+        out, *_, n, cost = oracle.ask_label(_asks(("", "", code), usage=usage), CALL, "", need_thinking=0)
+        assert (out, n, cost) == ("labelled", 1, spent)
 
 
 def test_a_reply_that_keeps_naming_the_rules_ends_unlabelled_and_a_failed_ask_ends_at_once():

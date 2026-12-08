@@ -24,6 +24,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from continual_arc_baselines.costs import charge
+
 OPENROUTER = "https://openrouter.ai/api/v1"
 KEY = "OPENROUTER_API_KEY"
 THINKING_KEYS = ("reasoning_content", "reasoning", "thinking")
@@ -178,7 +180,7 @@ def ask_label(ask: Callable[[dict[str, Any]], dict[str, Any]], request: dict[str
         m = (answer.get("choices") or [{}])[0].get("message") or {}
         reasoning = next((m[k] for k in ("reasoning", "reasoning_content") if isinstance(m.get(k), str)), "")
         usage = answer.get("usage") or {}
-        spent += usage.get("cost") or 0.0
+        spent += float(charge(usage) or 0)   # the provider's charge too, on a bring-your-own-key call
         if not m.get("tool_calls") and not split_reply(m.get("content"))[1]:
             empty = not (m.get("content") or "").strip()
             if need_thinking and think_left:

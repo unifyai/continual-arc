@@ -73,13 +73,13 @@ import secrets
 import threading
 import time
 import uuid
-from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 import httpx
 
+from continual_arc_baselines.costs import charges
 from continual_arc_baselines.tracking import TOKEN_FIELDS, LLMCall, Tracker
 
 OPENROUTER = "https://openrouter.ai/api/v1"
@@ -379,12 +379,11 @@ def _absorb(call: LLMCall, payload: dict) -> None:
         for key in TOKEN_FIELDS:
             if tokens[key] is not None:
                 call.tokens[key] = tokens[key]
-        cost = usage.get("cost")
-        if isinstance(cost, (int, float, str)) and not isinstance(cost, bool):
-            try:
-                call.cost = Decimal(str(cost))
-            except ArithmeticError:
-                pass
+        account, upstream = charges(usage)
+        if account is not None:
+            call.account_charge = account
+        if upstream is not None:
+            call.upstream_inference_cost = upstream
     for choice in payload.get("choices") or []:
         if isinstance(choice, dict) and choice.get("finish_reason"):
             call.finish_reason = choice["finish_reason"]
@@ -699,12 +698,14 @@ class LLMProxy:
         return price["request"] + min(size, price["window"]) * price["input"] + reply * price["output"]
 
     def spent_at_upstream(self) -> float | None:
-        """What the key has spent by the upstream's own count, or None if it does not answer."""
+        """What the key has spent by the upstream's own count, or None if it does not answer: OpenRouter's credit and,
+        counted apart from it, what providers billed the key's owner directly on its bring-your-own-key calls."""
         try:
             response = self._client.get(f"{self.upstream}/key", headers={"Authorization": f"Bearer {self.api_key}"})
-            return float(response.raise_for_status().json()["data"]["usage"])
+            data = response.raise_for_status().json()["data"]
         except httpx.HTTPError:
             return None
+        return float(data["usage"]) + float(data["byok_usage"])
 
     def afford(self, amount: float) -> bool:
         """``amount`` held back for a call in the run's ledger. Before the run is called over budget, the upstream's own

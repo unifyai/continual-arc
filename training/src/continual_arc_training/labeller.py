@@ -25,6 +25,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from continual_arc_baselines.costs import charge
 from continual_arc_training import oracle
 from continual_arc_training.calls import (
     after_failure,
@@ -152,7 +153,7 @@ def point_call(p: dict[str, Any]) -> dict[str, Any]:
 
 def label_cost(label: dict[str, Any]) -> float:
     """A saved label's dollars: every ask's (``spent``), else, for a label saved without that field, the last ask's."""
-    return label["spent"] if "spent" in label else (label.get("usage") or {}).get("cost") or 0.0
+    return label["spent"] if "spent" in label else float(charge(label.get("usage") or {}) or 0)
 
 
 def spent(label_dirs: list[Path]) -> float:

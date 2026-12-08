@@ -3,7 +3,9 @@
 Each call is observed twice under one ``request_attempt_id``, its id at the proxy: ``request_started`` as it is
 forwarded, then ``response`` or ``transport_error`` as it ends (:class:`~continual_arc_baselines.tracking.JournalSink`).
 Lines are appended under a lock and synced, never edited. Charges are decimal strings in the provider's credits (USD for
-OpenRouter), and what the provider did not report stays null: nothing is estimated.
+OpenRouter), and what the provider did not report stays null: nothing is estimated. ``account_charge`` is what
+OpenRouter's credit paid, and ``upstream_inference_cost`` what the model's provider billed the key's owner directly on a
+bring-your-own-key call (:func:`charges`), null on a call OpenRouter served itself, so the two sum to what a call cost.
 """
 
 from __future__ import annotations
@@ -36,6 +38,34 @@ def _money(value) -> str | None:
     if not result.is_finite() or result < 0:
         raise ValueError(f"a charge must be finite and not negative, not {value!r}")
     return format(result, "f")
+
+
+def charges(usage: dict) -> tuple[Decimal | None, Decimal | None]:
+    """An OpenRouter response's ``usage`` as the journal's two charges: what OpenRouter's credit paid (``cost``) and, on
+    a bring-your-own-key call, what the model's provider billed the key's owner directly
+    (``cost_details.upstream_inference_cost``), which ``cost``, then OpenRouter's fee alone and nothing below its
+    threshold, leaves out. On a call OpenRouter served itself the provider's charge repeats what ``cost`` holds, so it is
+    taken only where ``is_byok`` is true."""
+    details = usage.get("cost_details")
+    byok = usage.get("is_byok") is True and isinstance(details, dict)
+    upstream = details["upstream_inference_cost"] if byok and "upstream_inference_cost" in details else None
+    return _reported(usage.get("cost")), _reported(upstream)
+
+
+def charge(usage: dict) -> Decimal | None:
+    """What a call cost whoever paid, from its ``usage``: :func:`charges` summed, or None where nothing was priced."""
+    account, upstream = charges(usage)
+    return None if account is None and upstream is None else (account or Decimal(0)) + (upstream or Decimal(0))
+
+
+def _reported(value) -> Decimal | None:
+    """A figure the provider reported, or None where it reported nothing numeric."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        return Decimal(str(value))
+    except ArithmeticError:
+        return None
 
 
 def _count(value) -> int | None:

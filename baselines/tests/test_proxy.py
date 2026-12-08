@@ -225,6 +225,29 @@ def test_journal_sink_writes_the_cost_journal_and_the_event_log(upstream, tmp_pa
     assert kinds.count("llm_usage") == 2 and kinds.count("llm_request") == 2
 
 
+def test_a_bring_your_own_key_call_costs_the_providers_charge_and_a_served_one_its_cost_once(upstream, tmp_path):
+    # on a bring-your-own-key call OpenRouter's cost is its fee, nothing below its threshold, and the provider bills
+    # the key's owner; on a call OpenRouter served itself, the provider's charge it reports repeats its cost
+    context = Attempt.create("byok run", root=tmp_path)
+    tracker = Tracker()
+    tracker.subscribe(JournalSink(context, provider="openrouter"))
+    seen = []
+    tracker.subscribe(seen.append)
+    with LLMProxy(upstream.base_url, tracker=tracker) as proxy:
+        upstream.cost, upstream.byok = 0.0, 0.0004
+        chat(proxy)
+        upstream.cost, upstream.byok = 0.00025, None
+        chat(proxy, stream=True)
+    byok, served = [c for c in seen if c.status == "completed"]
+    assert (byok.account_charge, byok.upstream_inference_cost, byok.cost) == (0, Decimal("0.0004"), Decimal("0.0004"))
+    assert (served.account_charge, served.upstream_inference_cost, served.cost) == (Decimal("0.00025"), None,
+                                                                                   Decimal("0.00025"))
+    assert tracker.usage.cost_usd == Decimal("0.00065")
+    charge = CostJournal(context.directory).summary()["charges"][0]
+    assert charge["account_charge"] == {"known_total": "0.00025", "unknown_entities": 0}
+    assert charge["upstream_inference_cost"] == {"known_total": "0.0004", "unknown_entities": 1}
+
+
 # -- the network bridge (private network namespace on Linux) --------------------
 
 def test_netbridge_relays_between_tcp_and_unix(tmp_path):
@@ -772,6 +795,25 @@ def test_the_upstreams_own_figure_replaces_what_a_call_with_no_price_was_held_at
         assert post(proxy, plain()).status_code == 200
         assert not proxy.tracker.wait_ended(since, 30)  # its cost is settled as the call ends, once its reply has gone out
         assert proxy.ledger.spent == 0.75 + 0.5 and not proxy.ledger.over
+
+
+def test_bring_your_own_key_calls_count_against_the_budget_at_the_providers_charge(upstream, tmp_path):
+    # OpenRouter charges nothing for them below its threshold, and its key's usage leaves them out (byok_usage)
+    upstream.cost, upstream.byok, upstream.key_usage, upstream.key_byok_usage = 0.0, 0.5, 0.0, 1.0
+    with budgeted(upstream, tmp_path, 2.0) as proxy:
+        assert [post(proxy, plain()).status_code for _ in range(4)] == [200, 200, 402, 402]
+        assert proxy.ledger.over and proxy.ledger.spent == 1.0
+    assert len([r for r in upstream.requests if r["body"]]) == 2
+
+
+def test_the_upstreams_own_figure_counts_what_providers_billed_the_key_directly(upstream, tmp_path):
+    upstream.cost, upstream.key_usage, upstream.key_byok_usage = 0.5, 0.25, 0.5
+    with budgeted(upstream, tmp_path, 2.5) as proxy:
+        proxy.ledger.settle(0.0, 1.5)
+        since = time.monotonic()
+        assert post(proxy, plain()).status_code == 200
+        assert not proxy.tracker.wait_ended(since, 30)
+        assert proxy.ledger.spent == 0.25 + 0.5 + 0.5 and not proxy.ledger.over
 
 
 def test_calls_in_flight_hold_back_what_they_could_cost(tmp_path):

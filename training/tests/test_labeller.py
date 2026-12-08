@@ -135,6 +135,8 @@ def test_a_round_fails_under_its_minimum_labelled_share_and_the_spend_counts_eve
     (old / "labels" / "x.json").write_text(json.dumps({"usage": {"cost": 0.25}}))   # saved without ``spent``
     assert labeller.spent([out, old]) == 1.25
     assert labeller.label_cost({"usage": {"cost": 0.01}, "spent": 0.03}) == 0.03 and labeller.label_cost({}) == 0.0
+    byok = {"cost": 0, "is_byok": True, "cost_details": {"upstream_inference_cost": 0.02}}
+    assert labeller.label_cost({"usage": byok}) == 0.02   # a bring-your-own-key ask: the provider billed the key's owner
 
 
 def test_no_new_point_is_asked_once_the_rounds_budget_is_spent(tmp_path):
