@@ -32,7 +32,7 @@ assets, `continual-arc-runs-v0.1.0.tar.gz` and `continual-arc-trajectories-v0.1.
 what neither asset holds: the trajectories of the open-model runs and of the frozen tests' plays, the GPT-6 Luna
 runs' later plays of the frozen tests and DAgger's training records, which the paper's tables and figures read
 ([`paper/README.md`](../paper/README.md#the-figures-and-tables)), the letters QETE `-letter` read with its teacher's
-state, and first sight's readings: about 168,600 files and 14.0 GB on disk. Until 11 November 2026 they were a
+state, and first sight's readings: about 169,900 files and 14.4 GB on disk. Until 11 November 2026 they were a
 repository of their own,
 [continual-arc-runs](https://github.com/unifyai/continual-arc-runs), kept read-only with its history; its tag `v0.1.0`
 is that repository as the release went out. Every path in the registries below, such as
@@ -135,7 +135,8 @@ Luna at an effort (`luna6-low`, `luna6-medium` and `luna6-high`). The orders are
 reference plays are the frozen tests' zero for the row). An open-model run's name is
 `<row>-<system>-<model>-ws0-u<users>`, with the paper's names for the rows (its Table 1), and a run that only the
 paper's text reports adds what sets it apart (`-ceiling-<library>`, `-letter`, `-page-alone`, `-from-base`,
-`-pilot`).
+`-pilot`, and `-python-skills-on` and `-python-skills-off` for the same stream played with Prime Agent's Python skills
+importing and without, a second play of each ending in `-2`).
 
 ## How the runs were played
 
@@ -203,7 +204,7 @@ reply, and a tool's error from its output. Read so where both were kept, QETE `-
 three of the replays, the calls give 99.1 to 99.6% of the RPC log's steps, 98 to 100% of the adapter's replies and 1,415
 of the 1,416 exchanges it logged; a turn the harness failed in, after which the adapter restarted it, is left out, as
 the adapter's log leaves it out. On ARC-AGI-3 each reply's action is read by the benchmark's own parser for games, and
-the program library's programs from its own copy of them after every round. In the trajectories of the 22 open-model
+the program library's programs from its own copy of them after every round. In the trajectories of the 28 open-model
 runs the site does not replay, and in the letters and the teacher's state, the runners' home folder is written
 `/home/USER`; in those of the GPT-6 Luna runs' frozen tests and of the other open-model runs' frozen-test plays the
 machines' home folder is written `/home/USER` and their names `HOST`, and the value of each key, token or secret an
