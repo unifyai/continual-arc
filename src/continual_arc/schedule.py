@@ -20,10 +20,11 @@ structureless, and its orders are named points on it:
 * ``sequential``  — one task active, one spell of every instance, tasks never return (blocked order).
 * ``random``      — every task active from the first step, spells never end (uniform i.i.d. order).
 
-The last two serve the stream's visits only to check that the order does not change a finding (the paper's
-Appendix I). A configuration gives every task the same *supply* of instances (its stream length over its number of
-tasks), and the process serves exactly that supply in every order, so the three are the same multiset of instances
-in three orders. A supply of ``None`` is the process without that constraint.
+The last two visit the stream's tasks as often as it does, only to check that the order does not change a finding
+(the paper's Appendix I). A configuration gives every task the same *supply* of instances (its stream length over its
+number of tasks), and the process serves exactly that supply in every order. The instance seed belongs to the slot and
+the task to the order, so another order plays the same tasks equally often on other instances of them. A supply of
+``None`` is the process without that constraint.
 
 :func:`epilogue_schedule` generates the held-out tasks, each seen once.
 

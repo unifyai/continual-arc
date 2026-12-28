@@ -53,7 +53,7 @@ them, drawn uniformly; an active task runs for a spell (exponential with mean `b
 whole instances), then rests for a log-normal number of steps (median `dormancy_median`, sigma
 `dormancy_sigma`); never-seen tasks arrive as a Poisson process (mean interval `arrival_interval`) and
 take priority for a free slot, so the seen set grows through the stream. The benchmark's stream is one
-setting of the process, and two others serve the same visits only as a check:
+setting of the process, and two others visit the same tasks as often, only as a check:
 
 * `workstreams`: the process's defaults, a few tasks active in bursts, dormant between them, new
   tasks arriving; the benchmark's stream.
@@ -62,7 +62,8 @@ setting of the process, and two others serve the same visits only as a check:
   system's workstreams score minus its random score is what burstiness and dormancy cost it).
 
 Every configuration gives each task the same supply of instances and every order serves exactly that
-supply, so the three are one multiset of instances in three orders. The stream can end with the epilogue, the
+supply. The instance seed belongs to the slot and the task to the order, so another order plays the same tasks
+equally often on other instances of them. The stream can end with the epilogue, the
 held-out tasks once each, nothing reset, which no measure reads since the frozen tests. `fresh` is not an order but
 the epilogue alone, met by a learner whose state is wiped before each held-out task, which can stand in for the
 held-out test's reset reference.
@@ -78,8 +79,8 @@ One stream (Dan, 26 Oct 2026): the benchmark is the workstreams stream alone. It
 few tasks worked at once, set aside and taken up again, as work goes in an office, where neither one task at a
 time nor a full shuffle happens. One protocol makes a result simply a result on Continual-ARC, and gives later
 editions one base to add an axis to. Sequential and random stay only as the paper's check that the order does not
-change its findings (its Appendix I): played either way, the same visits lead GPT-6 Luna's harnesses to the same
-findings.
+change its findings (its Appendix I): with as many visits to each task in either order, GPT-6 Luna's harnesses lead
+to the same findings.
 
 ## Metrics
 

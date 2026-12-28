@@ -243,7 +243,8 @@ under `runs/arc1/`, those laid under rows' names listed in its entry's `rows`.
 - **Code** (here): [`tracks-light/tracks-light.sh`](tracks-light/tracks-light.sh) plays the cells of one track on one
   CPU machine through the public baselines and benchmark at the commit it is set up with;
   [`tracks-light-floors.sh`](tracks-light/tracks-light-floors.sh) played the two floors;
-  [`setup.sh`](tracks-light/setup.sh) brings a machine to the ready state. Every call is pinned to Moonshot AI.
+  [`setup.sh`](tracks-light/setup.sh) brings a machine to the ready state. Every call is pinned to Moonshot AI but the
+  two floors', which OpenRouter routed.
 - **Command**, with `CODE` a checkout of this repository and `OPENROUTER_API_KEY` set:
 
   | Rows | Benchmark commit | Setup | Launch on the machine |
