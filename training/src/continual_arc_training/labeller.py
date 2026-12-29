@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from continual_arc_baselines.costs import charge
+
 from continual_arc_training import oracle
 from continual_arc_training.calls import (
     after_failure,
